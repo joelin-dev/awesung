@@ -1,0 +1,14 @@
+artifact_uri: mlflow-artifacts:/0/d734090329644f55811cf430cce73ad2/artifacts
+end_time: 1753830439339
+entry_point_name: ''
+experiment_id: '0'
+lifecycle_stage: active
+run_id: d734090329644f55811cf430cce73ad2
+run_name: XGBoost_Original_catboost_fixed
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1753830428723
+status: 3
+tags: []
+user_id: jojo1

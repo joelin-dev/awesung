@@ -1,0 +1,14 @@
+artifact_uri: file:///c:/awesung/work/mlruns/628719272682563430/c076ce363bc2437f8636a7baf5f1bb6f/artifacts
+end_time: 1753733516262
+entry_point_name: ''
+experiment_id: '628719272682563430'
+lifecycle_stage: active
+run_id: c076ce363bc2437f8636a7baf5f1bb6f
+run_name: combined_optimization
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1753733515565
+status: 3
+tags: []
+user_id: jojo1

@@ -1,0 +1,14 @@
+artifact_uri: file:///c:/awesung/work/mlruns/628719272682563430/5a41bad852b8408cba81ca10bdfeec2a/artifacts
+end_time: 1753734598783
+entry_point_name: ''
+experiment_id: '628719272682563430'
+lifecycle_stage: active
+run_id: 5a41bad852b8408cba81ca10bdfeec2a
+run_name: customer_weighting
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1753734598725
+status: 4
+tags: []
+user_id: jojo1

@@ -1,0 +1,1 @@
+['pay_hour', 'pay_weekday', 'online_day', 'customer_total_orders', 'week_of_year', 'month', 'day_of_week', 'day_of_month', 'is_us_holiday', 'is_cn_holiday']

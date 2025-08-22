@@ -1,0 +1,15 @@
+artifact_uri: mlflow-artifacts:/0/53265b8d9dba45759664a795075d4142/artifacts
+deleted_time: 1753830291591
+end_time: 1753829969085
+entry_point_name: ''
+experiment_id: '0'
+lifecycle_stage: deleted
+run_id: 53265b8d9dba45759664a795075d4142
+run_name: RandomForest_clean
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1753829949576
+status: 3
+tags: []
+user_id: jojo1

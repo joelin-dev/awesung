@@ -1,0 +1,15 @@
+artifact_uri: mlflow-artifacts:/0/a388ba66d3204d268384aba5012e5253/artifacts
+deleted_time: 1753829108673
+end_time: 1753829028308
+entry_point_name: ''
+experiment_id: '0'
+lifecycle_stage: deleted
+run_id: a388ba66d3204d268384aba5012e5253
+run_name: with_weights
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1753829028240
+status: 4
+tags: []
+user_id: jojo1

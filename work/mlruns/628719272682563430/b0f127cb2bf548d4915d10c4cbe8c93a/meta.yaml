@@ -1,0 +1,14 @@
+artifact_uri: file:///c:/awesung/work/mlruns/628719272682563430/b0f127cb2bf548d4915d10c4cbe8c93a/artifacts
+end_time: 1753733861908
+entry_point_name: ''
+experiment_id: '628719272682563430'
+lifecycle_stage: active
+run_id: b0f127cb2bf548d4915d10c4cbe8c93a
+run_name: baseline_model
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1753733859957
+status: 3
+tags: []
+user_id: jojo1

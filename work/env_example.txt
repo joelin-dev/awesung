@@ -1,0 +1,11 @@
+# MySQL資料庫連接配置
+# 請將此文件重命名為 .env 並填入您的實際資料庫信息
+DB_HOST=localhost
+DB_PORT=3306
+DB_NAME=delivery_db
+DB_USER=root
+DB_PASSWORD=your_password_here
+MYSQL_CONN_ID=mysql_default
+
+# Airflow配置
+AIRFLOW_HOME=C:\awesung\work\airflow 

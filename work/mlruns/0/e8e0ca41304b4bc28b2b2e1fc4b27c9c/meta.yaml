@@ -1,0 +1,14 @@
+artifact_uri: mlflow-artifacts:/0/e8e0ca41304b4bc28b2b2e1fc4b27c9c/artifacts
+end_time: 1754085368605
+entry_point_name: ''
+experiment_id: '0'
+lifecycle_stage: active
+run_id: e8e0ca41304b4bc28b2b2e1fc4b27c9c
+run_name: balanced_weights
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1754085361733
+status: 3
+tags: []
+user_id: jojo1

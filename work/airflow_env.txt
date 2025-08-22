@@ -1,0 +1,18 @@
+# 資料庫連接配置
+DB_HOST=rm-wz94hmxo9919c7rc3ko.mysql.rds.aliyuncs.com
+DB_PORT=3306
+DB_NAME=alpaca
+DB_USER=awedata
+DB_PASSWORD=A8#b2D!f9K&l
+
+# Airflow 連接 ID
+MYSQL_CONN_ID=mysql_default
+
+# MLflow 配置
+MLFLOW_TRACKING_URI=file:///c:/awesung/work/mlruns
+
+# Airflow 配置
+AIRFLOW_HOME=C:\awesung\work\airflow
+AIRFLOW__CORE__DAGS_FOLDER=C:\awesung\work
+AIRFLOW__CORE__EXECUTOR=LocalExecutor
+AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=sqlite:///C:\awesung\work\airflow\airflow.db 

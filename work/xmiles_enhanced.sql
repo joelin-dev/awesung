@@ -1,0 +1,652 @@
+WITH t AS (
+    SELECT 
+        t2.customer_name,
+        CASE 
+            WHEN t2.customer_name = 'awesung' THEN (
+                SELECT c.customer_company_name 
+                FROM awe_yc_wms2.customer c 
+                WHERE c.customer_code = SUBSTRING_INDEX(t1.customer_no, '-', 1))
+            ELSE t2.customer_name
+        END AS 客人,
+        CASE t1.status
+            WHEN 0 THEN '草稿'
+            WHEN 1 THEN '已生成'
+            WHEN 2 THEN '作废'
+            WHEN 3 THEN '退款'
+            WHEN 4 THEN '下单中'
+            WHEN 5 THEN '下单失败'
+            WHEN 88 THEN '已交运'
+            WHEN 13 THEN '已妥投'
+            ELSE CONCAT(t1.status, '')
+        END AS order_status,
+        CASE
+            WHEN UPPER(t1.signature_service) IS NULL OR UPPER(t1.signature_service) IN ('', ' ', 'NO')
+                THEN 'No signature'
+            WHEN UPPER(t1.signature_service) IN ('ADULT') THEN 'Adult signature'
+            WHEN UPPER(t1.signature_service) IN ('DIRECT') THEN 'Direct signature'
+            WHEN UPPER(t1.signature_service) IN ('INDIRECT') THEN 'Indirect signature'
+            ELSE 'other'
+        END AS signature_service,
+        t3.server_no AS trk,
+        t1.server_no AS master_trk,
+        CASE
+            WHEN t1.box_count = 1 THEN '一件'
+            WHEN t1.box_count > 1 THEN '多件'
+            ELSE '未知'
+        END AS package_type,
+        t1.pay_time,
+        DATE_FORMAT(t1.pay_time, '%Y/%m/%d') AS pay_time_fmt,
+        TIMESTAMPDIFF(HOUR, pay_time, online_date) AS online_hours,
+        TIMESTAMPDIFF(HOUR, pay_time, sign_date) AS sign_hours,
+        online_date,
+        sign_date,
+        DATE_FORMAT(online_date, '%Y/%m/%d') AS online_date_fmt,
+        DATE_FORMAT(DATE_ADD(online_date, INTERVAL 1 DAY), '%Y/%m/%d') AS online_date_plus_one_fmt,
+        DATE_FORMAT(sign_date, '%Y/%m/%d') AS sign_date_fmt,
+        oocs.consignee_name,
+        oocs.shipper_name,
+        t1.customer_no,
+        t1.box_count,
+        t1.total_price,
+        t1.insurance_value,
+        t1.insurance_currency_code,
+  		bi.expense_amount insurance_amount,
+        t4.name,
+        t3.server_no,
+        t3.box_weight,
+        t3.box_length,
+        t3.box_width,
+        t3.box_height,
+        t1.declared_value,
+         (t3.box_length * t3.box_width * t3.box_height) / 1728 AS box_volume_cbft,
+        CASE t4.weight_size_unit
+            WHEN 1 THEN '公制(cm|kg)'
+            WHEN 2 THEN '英制(in|lb)'
+            ELSE CONCAT(t4.weight_size_unit, '')
+        END AS weight_size_unit,
+        t3.box_quantity,
+        t3.label_url,
+        t3.goods_name_en,
+        t3.hs_code,
+        CASE t1.address_type
+            WHEN 0 THEN 'Business address'
+            WHEN 1 THEN 'Home address'
+            ELSE 'unknown'
+        END AS address_type,
+        oocs.consignee_state_or_province,
+        oocs.consignee_city,
+        oocs.consignee_post_code,
+        oocs.consignee_address1,
+        oocs.consignee_address2,
+        oocs.consignee_house_number,
+        oocs.consignee_phone,
+        oocs.shipper_state_or_province,
+        oocs.shipper_city,
+        CAST(oocs.shipper_post_code AS CHAR) AS shipper_post_code,
+        oocs.shipper_address1,
+        oocs.shipper_address2,
+  		oocs.shipper_phone,
+        -- 使用窗口函數獲取多次嘗試時間
+        xtrd_enhanced.1st_attempt_time,
+        xtrd_enhanced.2nd_attempt_time,
+        xtrd_enhanced.3rd_attempt_time,
+        xtrd_enhanced.4th_attempt_time,
+        xtrd_enhanced.5th_attempt_time,
+        xtrd_enhanced.exception_count,
+        xtrd_enhanced.last_attempt_time,
+        xtrd_enhanced.duration_minutes,
+        -- 計算嘗試間隔時間
+        TIMESTAMPDIFF(MINUTE, xtrd_enhanced.1st_attempt_time, xtrd_enhanced.2nd_attempt_time) AS time_between_1st_2nd_minutes,
+        TIMESTAMPDIFF(MINUTE, xtrd_enhanced.2nd_attempt_time, xtrd_enhanced.3rd_attempt_time) AS time_between_2nd_3rd_minutes,
+        TIMESTAMPDIFF(MINUTE, xtrd_enhanced.3rd_attempt_time, xtrd_enhanced.4th_attempt_time) AS time_between_3rd_4th_minutes,
+        -- 嘗試次數分類
+        CASE 
+            WHEN xtrd_enhanced.exception_count = 0 THEN '無異常'
+            WHEN xtrd_enhanced.exception_count = 1 THEN '1次嘗試'
+            WHEN xtrd_enhanced.exception_count = 2 THEN '2次嘗試'
+            WHEN xtrd_enhanced.exception_count = 3 THEN '3次嘗試'
+            WHEN xtrd_enhanced.exception_count = 4 THEN '4次嘗試'
+            WHEN xtrd_enhanced.exception_count = 5 THEN '5次嘗試'
+            ELSE CONCAT(xtrd_enhanced.exception_count, '次以上')
+        END AS attempt_category,
+        CASE
+            WHEN t1.status IN (1, 13, 88) THEN '正常单'
+            ELSE '异常单'
+        END AS order_valid,
+        IF(xtrd_enhanced.record_id IS NULL, '成功', '不成功') AS 首次投递成功率,
+        DATE_FORMAT(IF(xtr.online_date < t1.pay_time, t1.pay_time, xtr.online_date), '%Y/%m/%d') AS pscan时间戳_fmt,
+        
+        CASE
+            WHEN GREATEST(box_length, box_width, box_height) <= 48
+                 AND box_length + 2 * (box_width + box_height) <= 105
+                 AND box_weight <= 50 THEN 'STD'
+            WHEN GREATEST(box_length, box_width, box_height) < 96 
+                AND box_length + 2 * (box_width + box_height) < 130 
+                AND box_weight < 90 THEN 'AH'
+            WHEN GREATEST(box_length, box_width, box_height) < 109 
+                AND box_length + 2 * (box_width + box_height) < 165 
+                AND box_weight < 150 THEN 'OS'
+            WHEN GREATEST(box_length, box_width, box_height) < 96 
+                AND box_width < 60 
+                AND box_height < 80 
+                AND box_weight < 500 THEN 'OM'
+            ELSE 'OTHERS'
+        END AS 货型,
+        
+        IF(xtr.online_date < t1.pay_time, t1.pay_time, xtr.online_date) AS pscan时间戳,
+
+        CASE
+            WHEN DATE(IF(xtr.online_date < t1.pay_time, t1.pay_time, xtr.online_date)) = CURRENT_DATE() THEN '今天'
+            WHEN DATE(IF(xtr.online_date < t1.pay_time, t1.pay_time, xtr.online_date)) 
+                 BETWEEN DATE_SUB(CURRENT_DATE(), INTERVAL 8 DAY) 
+                     AND DATE_SUB(CURRENT_DATE(), INTERVAL 2 DAY) THEN '这周'
+            WHEN DATE(IF(xtr.online_date < t1.pay_time, t1.pay_time, xtr.online_date)) 
+                 BETWEEN DATE_SUB(CURRENT_DATE(), INTERVAL 15 DAY) 
+                     AND DATE_SUB(CURRENT_DATE(), INTERVAL 9 DAY) THEN '上周'
+            WHEN DATE(IF(xtr.online_date < t1.pay_time, t1.pay_time, xtr.online_date)) 
+                 BETWEEN DATE_SUB(CURRENT_DATE(), INTERVAL 22 DAY) 
+                     AND DATE_SUB(CURRENT_DATE(), INTERVAL 16 DAY) THEN '上上周'
+            WHEN DATE(IF(xtr.online_date < t1.pay_time, t1.pay_time, xtr.online_date)) 
+                 BETWEEN DATE_SUB(CURRENT_DATE(), INTERVAL 29 DAY) 
+                     AND DATE_SUB(CURRENT_DATE(), INTERVAL 23 DAY) THEN '上上上周'
+            ELSE '其他'
+        END AS 过去7天_pscan,
+        
+        CASE
+    		WHEN DATE(pay_time) = CURRENT_DATE() THEN '今天'
+    		WHEN DATE(pay_time) BETWEEN DATE_SUB(CURRENT_DATE(), INTERVAL 8 DAY) AND DATE_SUB(CURRENT_DATE(), INTERVAL 2 DAY) THEN '这周'
+    		WHEN DATE(pay_time) BETWEEN DATE_SUB(CURRENT_DATE(), INTERVAL 15 DAY) AND DATE_SUB(CURRENT_DATE(), INTERVAL 9 DAY) THEN '上周'
+    		WHEN DATE(pay_time) BETWEEN DATE_SUB(CURRENT_DATE(), INTERVAL 22 DAY) AND DATE_SUB(CURRENT_DATE(), INTERVAL 16 DAY) THEN '上上周'
+    		WHEN DATE(pay_time) BETWEEN DATE_SUB(CURRENT_DATE(), INTERVAL 29 DAY) AND DATE_SUB(CURRENT_DATE(), INTERVAL 23 DAY) THEN '上上上周'
+    		ELSE '其他'
+  			END AS 过去7天_pay_time,
+
+        CASE
+    		WHEN DATE(sign_date) = CURRENT_DATE() THEN '今天'
+    		WHEN DATE(sign_date) BETWEEN DATE_SUB(CURRENT_DATE(), INTERVAL 8 DAY) AND DATE_SUB(CURRENT_DATE(), INTERVAL 2 DAY) THEN '这周'
+    		WHEN DATE(sign_date) BETWEEN DATE_SUB(CURRENT_DATE(), INTERVAL 15 DAY) AND DATE_SUB(CURRENT_DATE(), INTERVAL 9 DAY) THEN '上周'
+    		WHEN DATE(sign_date) BETWEEN DATE_SUB(CURRENT_DATE(), INTERVAL 22 DAY) AND DATE_SUB(CURRENT_DATE(), INTERVAL 16 DAY) THEN '上上周'
+    		WHEN DATE(sign_date) BETWEEN DATE_SUB(CURRENT_DATE(), INTERVAL 29 DAY) AND DATE_SUB(CURRENT_DATE(), INTERVAL 23 DAY) THEN '上上上周'
+    		ELSE '其他'
+  			END AS 过去7天_sign_date,
+        DATE_SUB(DATE(pay_time), INTERVAL WEEKDAY(pay_time) DAY) AS 周一日期,
+        
+        CASE 
+    -- 优先级1: 按地址前缀匹配（不区分大小写）
+   			 WHEN UPPER(LEFT(oocs.shipper_address1, LENGTH('1 Broadway'))) = UPPER('1 Broadway') THEN 'EWR'
+    		 WHEN UPPER(LEFT(oocs.shipper_address1, LENGTH('11010 Juniper'))) = UPPER('11010 Juniper') THEN 'LAX'
+  			  WHEN UPPER(LEFT(oocs.shipper_address1, LENGTH('4600 Underwood'))) = UPPER('4600 Underwood') THEN 'HOU'
+
+    -- 优先级2: 按州/省分类（原有逻辑保持不变）
+   			 WHEN UPPER(oocs.shipper_state_or_province) = 'CA' THEN 'CA Other WH'
+  			  WHEN UPPER(oocs.shipper_state_or_province) IN ('NJ', 'NY', 'PA') THEN 'NJ Other WH'
+ 		    	WHEN UPPER(oocs.shipper_state_or_province) = 'TX' THEN 'TX Other WH'    
+    -- 默认分类
+    ELSE 'Other WH'
+END AS 仓库,
+        CASE t1.status
+            WHEN 13 THEN 1
+            ELSE 0
+        END AS 妥投,
+        
+        CASE t1.status
+            WHEN 88 THEN 1
+            ELSE 0
+        END AS 已交运,
+        
+        -- 時區轉換
+        CASE
+    -- LAX, ONT, CA Other WH（太平洋時間）
+    WHEN 
+        UPPER(LEFT(oocs.shipper_address1, LENGTH('11010 Juniper'))) = UPPER('11010 Juniper') 
+        OR UPPER(oocs.shipper_state_or_province) = 'CA' 
+    THEN
+        CASE 
+            WHEN DATE_FORMAT(pay_time, '%m-%d') BETWEEN '03-08' AND '11-01' THEN DATE_SUB(pay_time, INTERVAL 15 HOUR)
+            ELSE DATE_SUB(pay_time, INTERVAL 16 HOUR)
+        END
+
+    -- EWR, PHL, NJ Other WH（東部時間）
+    WHEN 
+        UPPER(LEFT(oocs.shipper_address1, LENGTH('1 Broadway'))) = UPPER('1 Broadway')
+        OR UPPER(oocs.shipper_state_or_province) IN ('NJ', 'NY', 'PA')
+    THEN
+        CASE 
+            WHEN DATE_FORMAT(pay_time, '%m-%d') BETWEEN '03-08' AND '11-01' THEN DATE_SUB(pay_time, INTERVAL 12 HOUR)
+            ELSE DATE_SUB(pay_time, INTERVAL 13 HOUR)
+        END
+
+    -- HOU, TX Other WH（中部時間）
+    WHEN 
+        UPPER(LEFT(oocs.shipper_address1, LENGTH('4600 Underwood'))) = UPPER('4600 Underwood') 
+        OR UPPER(oocs.shipper_state_or_province) = 'TX' 
+    THEN
+        CASE 
+            WHEN DATE_FORMAT(pay_time, '%m-%d') BETWEEN '03-08' AND '11-01' THEN DATE_SUB(pay_time, INTERVAL 13 HOUR)
+            ELSE DATE_SUB(pay_time, INTERVAL 14 HOUR)
+        END
+
+    -- 其他未知地區：不做轉換
+    ELSE pay_time
+END AS pay_time_local,
+
+CASE
+    -- 加州倉庫（Pacific Time）
+    WHEN 
+        UPPER(LEFT(oocs.shipper_address1, LENGTH('11010 Juniper'))) = UPPER('11010 Juniper') 
+        OR UPPER(oocs.shipper_state_or_province) = 'CA'
+    THEN
+        CASE 
+            WHEN DATE_FORMAT(online_date, '%m-%d') BETWEEN '03-08' AND '11-01' 
+                THEN DATE_SUB(online_date, INTERVAL 15 HOUR)
+            ELSE DATE_SUB(online_date, INTERVAL 16 HOUR)
+        END
+
+    -- 紐澤西/賓州倉庫（Eastern Time）
+    WHEN 
+        UPPER(LEFT(oocs.shipper_address1, LENGTH('1 Broadway'))) = UPPER('1 Broadway') 
+        OR UPPER(oocs.shipper_state_or_province) IN ('NJ', 'NY', 'PA')
+    THEN
+        CASE 
+            WHEN DATE_FORMAT(online_date, '%m-%d') BETWEEN '03-08' AND '11-01' 
+                THEN DATE_SUB(online_date, INTERVAL 12 HOUR)
+            ELSE DATE_SUB(online_date, INTERVAL 13 HOUR)
+        END
+
+    -- 德州倉庫（Central Time）
+    WHEN 
+        UPPER(LEFT(oocs.shipper_address1, LENGTH('4600 Underwood'))) = UPPER('4600 Underwood') 
+        OR UPPER(oocs.shipper_state_or_province) = 'TX'
+    THEN
+        CASE 
+            WHEN DATE_FORMAT(online_date, '%m-%d') BETWEEN '03-08' AND '11-01' 
+                THEN DATE_SUB(online_date, INTERVAL 13 HOUR)
+            ELSE DATE_SUB(online_date, INTERVAL 14 HOUR)
+        END
+
+    ELSE online_date
+END AS online_time_local,
+
+CASE
+    -- 加州倉庫（Pacific Time）
+    WHEN 
+        UPPER(LEFT(oocs.shipper_address1, LENGTH('11010 Juniper'))) = UPPER('11010 Juniper') 
+        OR UPPER(oocs.shipper_state_or_province) = 'CA'
+    THEN
+        CASE 
+            WHEN DATE_FORMAT(sign_date, '%m-%d') BETWEEN '03-08' AND '11-01' 
+                THEN DATE_SUB(sign_date, INTERVAL 15 HOUR)
+            ELSE DATE_SUB(sign_date, INTERVAL 16 HOUR)
+        END
+
+    -- 紐澤西/賓州倉庫（Eastern Time）
+    WHEN 
+        UPPER(LEFT(oocs.shipper_address1, LENGTH('1 Broadway'))) = UPPER('1 Broadway') 
+        OR UPPER(oocs.shipper_state_or_province) IN ('NJ', 'NY', 'PA')
+    THEN
+        CASE 
+            WHEN DATE_FORMAT(sign_date, '%m-%d') BETWEEN '03-08' AND '11-01' 
+                THEN DATE_SUB(sign_date, INTERVAL 12 HOUR)
+            ELSE DATE_SUB(sign_date, INTERVAL 13 HOUR)
+        END
+
+    -- 德州倉庫（Central Time）
+    WHEN 
+        UPPER(LEFT(oocs.shipper_address1, LENGTH('4600 Underwood'))) = UPPER('4600 Underwood') 
+        OR UPPER(oocs.shipper_state_or_province) = 'TX'
+    THEN
+        CASE 
+            WHEN DATE_FORMAT(sign_date, '%m-%d') BETWEEN '03-08' AND '11-01' 
+                THEN DATE_SUB(sign_date, INTERVAL 13 HOUR)
+            ELSE DATE_SUB(sign_date, INTERVAL 14 HOUR)
+        END
+
+    ELSE sign_date
+END AS sign_date_local
+        
+    FROM alpaca.ord_order t1
+    LEFT JOIN alpaca.oms_user t2 ON t1.customer_id = t2.id
+    LEFT JOIN alpaca.ord_order_box t3 ON t1.id = t3.order_id
+    LEFT JOIN alpaca.pro_product t4 ON t1.product_id = t4.id
+    LEFT JOIN alpaca.ord_order_consignee_shipper oocs ON t3.order_id = oocs.order_id
+    LEFT JOIN tms_xmiles.tk_track_record xtr ON xtr.track_no = t3.server_no
+    LEFT JOIN (
+        SELECT 
+            record_id,
+            -- 使用窗口函數獲取多次嘗試時間
+            MAX(CASE WHEN rn = 1 THEN track_time END) AS 1st_attempt_time,
+            MAX(CASE WHEN rn = 2 THEN track_time END) AS 2nd_attempt_time,
+            MAX(CASE WHEN rn = 3 THEN track_time END) AS 3rd_attempt_time,
+            MAX(CASE WHEN rn = 4 THEN track_time END) AS 4th_attempt_time,
+            MAX(CASE WHEN rn = 5 THEN track_time END) AS 5th_attempt_time,
+            MAX(track_time) AS last_attempt_time,
+            TIMESTAMPDIFF(MINUTE, MIN(track_time), MAX(track_time)) AS duration_minutes,
+            COUNT(*) AS exception_count
+        FROM (
+            SELECT 
+                record_id,
+                track_time,
+                ROW_NUMBER() OVER (PARTITION BY record_id ORDER BY track_time ASC) AS rn
+            FROM tms_xmiles.tk_track_record_detail
+            WHERE status = '20'  -- 代表出現了例外狀況
+        ) ranked_attempts
+        GROUP BY record_id
+    ) xtrd_enhanced ON xtrd_enhanced.record_id = xtr.id
+  	LEFT JOIN alpaca.bil_income bi ON t1.id = bi.order_id AND bi.expense_type='Z1'
+    WHERE (UPPER(t1.server_no) LIKE 'XM%' OR UPPER(t1.server_no) LIKE 'FA%')
+    AND t2.customer_name NOT LIKE '%测试%'
+),
+
+-- 其餘部分保持不變
+numbers AS (
+  SELECT 
+    units.i + tens.i * 10 + hundreds.i * 100 AS num
+  FROM 
+    (SELECT 0 AS i UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 
+     UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) units,
+    (SELECT 0 AS i UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 
+     UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) tens,
+    (SELECT 0 AS i UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 
+     UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) hundreds
+),
+calendar_table AS (
+  SELECT DATE_SUB(CURRENT_DATE(), INTERVAL num DAY) AS calendar_date
+  FROM numbers
+  WHERE num <= 730
+),
+
+delivery_days AS (
+  SELECT
+    t.trk AS order_id,
+    cal.calendar_date,
+    WEEKDAY(cal.calendar_date) AS weekday
+  FROM t
+  JOIN calendar_table cal ON cal.calendar_date BETWEEN DATE(t.online_date) AND DATE(t.sign_date)
+),
+sundays AS (
+  SELECT order_id, COUNT(*) AS sundays
+  FROM delivery_days
+  WHERE weekday = 6
+  GROUP BY order_id
+),
+
+online_days AS (
+  SELECT
+    t.trk AS order_id,
+    cal.calendar_date,
+    WEEKDAY(cal.calendar_date) AS weekday
+  FROM t
+  JOIN calendar_table cal ON cal.calendar_date BETWEEN DATE(t.pay_time) AND DATE(t.online_date)
+),
+saturdays AS (
+  SELECT order_id, COUNT(*) AS saturdays
+  FROM online_days
+  WHERE weekday = 5
+  GROUP BY order_id
+)
+
+SELECT t.*,
+
+-- 操作狀態判斷 (保持原有邏輯)
+CASE
+    WHEN order_status IN ('草稿', '作废', '退款', '下单中', '下单失败') THEN '其他'
+    WHEN `仓库` LIKE '%Other WH%' THEN -- 非标准仓库逻辑
+        CASE order_status
+            WHEN '已生成' THEN
+                CASE
+                    WHEN CONVERT_TZ(pay_time, '+08:00', 
+                        CASE 
+                            WHEN `仓库` LIKE '%CA%' THEN 'America/Los_Angeles'
+                            WHEN `仓库` LIKE '%NJ%' THEN 'America/New_York'
+                            WHEN `仓库` LIKE '%TX%' THEN 'America/Chicago'
+                            ELSE '+08:00'
+                        END) < 
+                        DATE_FORMAT(
+                            CONVERT_TZ(NOW(), '+08:00', 
+                                CASE 
+                                    WHEN `仓库` LIKE '%CA%' THEN 'America/Los_Angeles'
+                                    WHEN `仓库` LIKE '%NJ%' THEN 'America/New_York'
+                                    WHEN `仓库` LIKE '%TX%' THEN 'America/Chicago'
+                                    ELSE '+08:00'
+                                END) - INTERVAL 1 DAY, 
+                            '%Y-%m-%d 14:30:00'
+                        ) THEN '超时需提货'
+                    WHEN CONVERT_TZ(pay_time, '+08:00', 
+                        CASE 
+                            WHEN `仓库` LIKE '%CA%' THEN 'America/Los_Angeles'
+                            WHEN `仓库` LIKE '%NJ%' THEN 'America/New_York'
+                            WHEN `仓库` LIKE '%TX%' THEN 'America/Chicago'
+                            ELSE '+08:00'
+                        END) BETWEEN 
+                        DATE_FORMAT(
+                            CONVERT_TZ(NOW(), '+08:00', 
+                                CASE 
+                                    WHEN `仓库` LIKE '%CA%' THEN 'America/Los_Angeles'
+                                    WHEN `仓库` LIKE '%NJ%' THEN 'America/New_York'
+                                    WHEN `仓库` LIKE '%TX%' THEN 'America/Chicago'
+                                    ELSE '+08:00'
+                                END) - INTERVAL 1 DAY, 
+                            '%Y-%m-%d 14:30:00'
+                        ) AND 
+                        DATE_FORMAT(
+                            CONVERT_TZ(NOW(), '+08:00', 
+                                CASE 
+                                    WHEN `仓库` LIKE '%CA%' THEN 'America/Los_Angeles'
+                                    WHEN `仓库` LIKE '%NJ%' THEN 'America/New_York'
+                                    WHEN `仓库` LIKE '%TX%' THEN 'America/Chicago'
+                                    ELSE '+08:00'
+                                END), 
+                            '%Y-%m-%d 14:30:00'
+                        ) THEN '需提货'
+                    ELSE '新订单需提货'
+                END
+            WHEN '已交运' THEN
+                CASE
+                    WHEN CONVERT_TZ(pay_time, '+08:00', 
+                        CASE 
+                            WHEN `仓库` LIKE '%CA%' THEN 'America/Los_Angeles'
+                            WHEN `仓库` LIKE '%NJ%' THEN 'America/New_York'
+                            WHEN `仓库` LIKE '%TX%' THEN 'America/Chicago'
+                            ELSE '+08:00'
+                        END) < 
+                        DATE_FORMAT(
+                            CONVERT_TZ(NOW(), '+08:00', 
+                                CASE 
+                                    WHEN `仓库` LIKE '%CA%' THEN 'America/Los_Angeles'
+                                    WHEN `仓库` LIKE '%NJ%' THEN 'America/New_York'
+                                    WHEN `仓库` LIKE '%TX%' THEN 'America/Chicago'
+                                    ELSE '+08:00'
+                                END) - INTERVAL 3 DAY, 
+                            '%Y-%m-%d 14:30:00'
+                        ) AND `首次投递成功率` = '成功' THEN '超时'
+                    WHEN CONVERT_TZ(pay_time, '+08:00', 
+                        CASE 
+                            WHEN `仓库` LIKE '%CA%' THEN 'America/Los_Angeles'
+                            WHEN `仓库` LIKE '%NJ%' THEN 'America/New_York'
+                            WHEN `仓库` LIKE '%TX%' THEN 'America/Chicago'
+                            ELSE '+08:00'
+                        END) BETWEEN 
+                        DATE_FORMAT(
+                            CONVERT_TZ(NOW(), '+08:00', 
+                                CASE 
+                                    WHEN `仓库` LIKE '%CA%' THEN 'America/Los_Angeles'
+                                    WHEN `仓库` LIKE '%NJ%' THEN 'America/New_York'
+                                    WHEN `仓库` LIKE '%TX%' THEN 'America/Chicago'
+                                    ELSE '+08:00'
+                                END) - INTERVAL 3 DAY, 
+                            '%Y-%m-%d 14:30:00'
+                        ) AND 
+                        DATE_FORMAT(
+                            CONVERT_TZ(NOW(), '+08:00', 
+                                CASE 
+                                    WHEN `仓库` LIKE '%CA%' THEN 'America/Los_Angeles'
+                                    WHEN `仓库` LIKE '%NJ%' THEN 'America/New_York'
+                                    WHEN `仓库` LIKE '%TX%' THEN 'America/Chicago'
+                                    ELSE '+08:00'
+                                END), 
+                            '%Y-%m-%d 09:00:00'
+                        ) OR `首次投递成功率` = '不成功' THEN '需投递'
+                    ELSE '新订单'
+                END
+            ELSE '其他'
+        END
+    ELSE -- 标准仓库逻辑
+        CASE
+            WHEN order_status IN ('已生成', '已交运') THEN
+                CASE
+                    WHEN CONVERT_TZ(pay_time, '+08:00', 
+                        CASE 
+                            WHEN `仓库` = 'LAX' THEN 'America/Los_Angeles'
+                            WHEN `仓库` = 'EWR' THEN 'America/New_York'
+                            WHEN `仓库` = 'HOU' THEN 'America/Chicago'
+                            ELSE '+08:00'
+                        END) < 
+                        DATE_FORMAT(
+                            CONVERT_TZ(NOW(), '+08:00', 
+                                CASE 
+                                    WHEN `仓库` = 'LAX' THEN 'America/Los_Angeles'
+                                    WHEN `仓库` = 'EWR' THEN 'America/New_York'
+                                    WHEN `仓库` = 'HOU' THEN 'America/Chicago'
+                                    ELSE '+08:00'
+                                END) - INTERVAL 3 DAY, 
+                            '%Y-%m-%d 09:00:00'
+                        ) AND `首次投递成功率` = '成功' THEN '超时'
+                    WHEN CONVERT_TZ(pay_time, '+08:00', 
+                        CASE 
+                            WHEN `仓库` = 'LAX' THEN 'America/Los_Angeles'
+                            WHEN `仓库` = 'EWR' THEN 'America/New_York'
+                            WHEN `仓库` = 'HOU' THEN 'America/Chicago'
+                            ELSE '+08:00'
+                        END) BETWEEN 
+                        DATE_FORMAT(
+                            CONVERT_TZ(NOW(), '+08:00', 
+                                CASE 
+                                    WHEN `仓库` = 'LAX' THEN 'America/Los_Angeles'
+                                    WHEN `仓库` = 'EWR' THEN 'America/New_York'
+                                    WHEN `仓库` = 'HOU' THEN 'America/Chicago'
+                                    ELSE '+08:00'
+                                END) - INTERVAL 3 DAY, 
+                            '%Y-%m-%d 09:00:00'
+                        ) AND 
+                        DATE_FORMAT(
+                            CONVERT_TZ(NOW(), '+08:00', 
+                                CASE 
+                                    WHEN `仓库` = 'LAX' THEN 'America/Los_Angeles'
+                                    WHEN `仓库` = 'EWR' THEN 'America/New_York'
+                                    WHEN `仓库` = 'HOU' THEN 'America/Chicago'
+                                    ELSE '+08:00'
+                                END), 
+                            '%Y-%m-%d 09:00:00'
+                        ) OR `首次投递成功率` = '不成功' THEN '需投递'
+                    ELSE '新订单'
+                END
+            ELSE '其他'
+        END
+END AS operation_status,
+
+-- 投遞 SLA (保持原有邏輯)
+CASE 
+    WHEN t.online_date IS NULL OR t.online_date < t.pay_time THEN '未上网'
+    WHEN DATE(t.sign_date) = DATE(t.online_date) AND WEEKDAY(t.online_date) != 6 THEN '第0天'
+    WHEN WEEKDAY(t.online_date) = 6 AND DATEDIFF(DATE(t.sign_date), DATE(t.online_date)) = 1 THEN '第0天'
+    WHEN WEEKDAY(t.online_date) = 5 AND WEEKDAY(t.sign_date) = 6 AND DATEDIFF(DATE(t.sign_date), DATE(t.online_date)) = 1 THEN '第1天'
+    ELSE
+CASE 
+    WHEN DATEDIFF(DATE(t.sign_date), DATE(t.online_date)) - IFNULL(sc.sundays, 0) - CASE WHEN WEEKDAY(t.online_date) = 6 THEN 1 ELSE 0 END = 1 THEN '第1天'
+    WHEN DATEDIFF(DATE(t.sign_date), DATE(t.online_date)) - IFNULL(sc.sundays, 0) - CASE WHEN WEEKDAY(t.online_date) = 6 THEN 1 ELSE 0 END = 2 THEN '第2天'
+    WHEN DATEDIFF(DATE(t.sign_date), DATE(t.online_date)) - IFNULL(sc.sundays, 0) - CASE WHEN WEEKDAY(t.online_date) = 6 THEN 1 ELSE 0 END = 3 THEN '第3天'
+    WHEN DATEDIFF(DATE(t.sign_date), DATE(t.online_date)) - IFNULL(sc.sundays, 0) - CASE WHEN WEEKDAY(t.online_date) = 6 THEN 1 ELSE 0 END = 4 THEN '第4天'
+    WHEN DATEDIFF(DATE(t.sign_date), DATE(t.online_date)) - IFNULL(sc.sundays, 0) - CASE WHEN WEEKDAY(t.online_date) = 6 THEN 1 ELSE 0 END = 5 THEN '第5天'
+    WHEN DATEDIFF(DATE(t.sign_date), DATE(t.online_date)) - IFNULL(sc.sundays, 0) - CASE WHEN WEEKDAY(t.online_date) = 6 THEN 1 ELSE 0 END = 6 THEN '第6天'
+    ELSE '第7天以上'
+END
+END AS 投递SLA,
+
+-- 上網 SLA (保持原有邏輯)
+CASE
+    WHEN online_time_local < pay_time_local THEN '未上网'
+    WHEN TIMESTAMPDIFF(
+           MINUTE,
+           TIMESTAMP(
+             CASE 
+               WHEN TIME(pay_time_local) < '05:00:00'
+                 THEN DATE_SUB(DATE(pay_time_local), INTERVAL 1 DAY)
+               ELSE DATE(pay_time_local)
+             END,
+             '05:00:00'
+           ),
+           online_time_local
+         ) <= 2580 THEN '第0天'        -- 43h
+    WHEN TIMESTAMPDIFF(MINUTE,
+           TIMESTAMP(
+             CASE 
+               WHEN TIME(pay_time_local) < '05:00:00'
+                 THEN DATE_SUB(DATE(pay_time_local), INTERVAL 1 DAY)
+               ELSE DATE(pay_time_local)
+             END,
+             '05:00:00'
+           ),
+           online_time_local
+         ) <= 4020 THEN '第1天'        -- 67h
+    WHEN TIMESTAMPDIFF(MINUTE,
+           TIMESTAMP(
+             CASE 
+               WHEN TIME(pay_time_local) < '05:00:00'
+                 THEN DATE_SUB(DATE(pay_time_local), INTERVAL 1 DAY)
+               ELSE DATE(pay_time_local)
+             END,
+             '05:00:00'
+           ),
+           online_time_local
+         ) <= 5460 THEN '第2天'        -- 91h
+    WHEN TIMESTAMPDIFF(MINUTE,
+           TIMESTAMP(
+             CASE 
+               WHEN TIME(pay_time_local) < '05:00:00'
+                 THEN DATE_SUB(DATE(pay_time_local), INTERVAL 1 DAY)
+               ELSE DATE(pay_time_local)
+             END,
+             '05:00:00'
+           ),
+           online_time_local
+         ) <= 6900 THEN '第3天'        -- 115h
+    WHEN TIMESTAMPDIFF(MINUTE,
+           TIMESTAMP(
+             CASE 
+               WHEN TIME(pay_time_local) < '05:00:00'
+                 THEN DATE_SUB(DATE(pay_time_local), INTERVAL 1 DAY)
+               ELSE DATE(pay_time_local)
+             END,
+             '05:00:00'
+           ),
+           online_time_local
+         ) <= 8340 THEN '第4天'        -- 139h
+    WHEN TIMESTAMPDIFF(MINUTE,
+           TIMESTAMP(
+             CASE 
+               WHEN TIME(pay_time_local) < '05:00:00'
+                 THEN DATE_SUB(DATE(pay_time_local), INTERVAL 1 DAY)
+               ELSE DATE(pay_time_local)
+             END,
+             '05:00:00'
+           ),
+           online_time_local
+         ) <= 9780 THEN '第5天'        -- 163h
+    WHEN TIMESTAMPDIFF(MINUTE,
+           TIMESTAMP(
+             CASE 
+               WHEN TIME(pay_time_local) < '05:00:00'
+                 THEN DATE_SUB(DATE(pay_time_local), INTERVAL 1 DAY)
+               ELSE DATE(pay_time_local)
+             END,
+             '05:00:00'
+           ),
+           online_time_local
+         ) <= 11220 THEN '第6天'       -- 187h
+    ELSE '第7天以上'
+END AS 上网SLA
+
+FROM t
+LEFT JOIN sundays sc ON t.trk = sc.order_id
+LEFT JOIN saturdays st ON t.trk = st.order_id
+WHERE t.order_status != '退款'; 

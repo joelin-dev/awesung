@@ -1,0 +1,91 @@
+# 開發環境配置文件
+# 用於本地開發和測試
+
+environment: development
+
+database:
+  mysql:
+    host: "rm-wz94hmxo9919c7rc3ko.mysql.rds.aliyuncs.com"
+    port: 3306
+    user: "awedata"
+    password: "A8#b2D!f9K&l"
+    database: "alpaca"
+    pool_size: 5
+    max_overflow: 10
+  
+  postgres:
+    host: "postgres"
+    port: 5432
+    user: "airflow"
+    password: "airflow"
+    database: "airflow"
+    pool_size: 5
+    max_overflow: 10
+
+paths:
+  sql_queries: "/opt/airflow/sql_queries"
+  reports: "/opt/airflow/reports"
+  models: "/opt/airflow/models"
+  logs: "/opt/airflow/logs"
+  config: "/opt/airflow/config"
+
+ml:
+  random_state: 42
+  test_size: 0.2
+  cv_folds: 5
+  models:
+    - "xgboost"
+    - "random_forest"
+    - "logistic_regression"
+    - "gradient_boosting"
+  
+  hyperparameters:
+    xgboost:
+      n_estimators: 100
+      max_depth: 6
+      learning_rate: 0.1
+      subsample: 0.8
+      colsample_bytree: 0.8
+    
+    random_forest:
+      n_estimators: 100
+      max_depth: 10
+      n_jobs: -1
+      oob_score: true
+    
+    logistic_regression:
+      max_iter: 1000
+      solver: "lbfgs"
+      C: 1.0
+
+logging:
+  level: "INFO"
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  file: "/opt/airflow/logs/delivery_prediction.log"
+
+email:
+  smtp_server: "smtp.gmail.com"
+  smtp_port: 587
+  sender_email: "your-email@gmail.com"
+  recipients: ["team@company.com"]
+
+notifications:
+  slack_webhook: "https://hooks.slack.com/services/YOUR/SLACK/WEBHOOK"
+  teams_webhook: "https://your-company.webhook.office.com/webhookb2/YOUR/TEAMS/WEBHOOK"
+
+security:
+  encrypt_passwords: true
+  ssl_verify: false  # 開發環境可以關閉 SSL 驗證
+  timeout: 30
+
+cache:
+  enabled: true
+  ttl_minutes: 30
+  max_size: 1000
+
+monitoring:
+  enable_metrics: true
+  metrics_port: 9090
+  health_check_interval: 60
+
+

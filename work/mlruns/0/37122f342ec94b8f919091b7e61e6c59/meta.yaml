@@ -1,0 +1,15 @@
+artifact_uri: mlflow-artifacts:/0/37122f342ec94b8f919091b7e61e6c59/artifacts
+deleted_time: 1753830472093
+end_time: 1753830320787
+entry_point_name: ''
+experiment_id: '0'
+lifecycle_stage: deleted
+run_id: 37122f342ec94b8f919091b7e61e6c59
+run_name: RandomForest_catboost
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1753830299321
+status: 3
+tags: []
+user_id: jojo1

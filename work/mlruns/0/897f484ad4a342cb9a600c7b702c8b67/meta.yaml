@@ -1,0 +1,15 @@
+artifact_uri: mlflow-artifacts:/0/897f484ad4a342cb9a600c7b702c8b67/artifacts
+deleted_time: 1753830291589
+end_time: 1753829949572
+entry_point_name: ''
+experiment_id: '0'
+lifecycle_stage: deleted
+run_id: 897f484ad4a342cb9a600c7b702c8b67
+run_name: XGBoost_Original_clean
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1753829939604
+status: 3
+tags: []
+user_id: jojo1

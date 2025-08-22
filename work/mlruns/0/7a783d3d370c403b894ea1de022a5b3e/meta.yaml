@@ -1,0 +1,14 @@
+artifact_uri: mlflow-artifacts:/0/7a783d3d370c403b894ea1de022a5b3e/artifacts
+end_time: 1754083413645
+entry_point_name: ''
+experiment_id: '0'
+lifecycle_stage: active
+run_id: 7a783d3d370c403b894ea1de022a5b3e
+run_name: GradientBoosting_clean
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1754083390258
+status: 3
+tags: []
+user_id: jojo1

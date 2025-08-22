@@ -1,0 +1,15 @@
+artifact_uri: mlflow-artifacts:/0/93f84494432747bfbc4126186b5dadb4/artifacts
+deleted_time: 1753830472092
+end_time: 1753830366169
+entry_point_name: ''
+experiment_id: '0'
+lifecycle_stage: deleted
+run_id: 93f84494432747bfbc4126186b5dadb4
+run_name: GradientBoosting_catboost
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1753830320794
+status: 3
+tags: []
+user_id: jojo1

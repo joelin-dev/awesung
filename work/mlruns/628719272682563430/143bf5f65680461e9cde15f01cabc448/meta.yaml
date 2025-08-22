@@ -1,0 +1,14 @@
+artifact_uri: file:///c:/awesung/work/mlruns/628719272682563430/143bf5f65680461e9cde15f01cabc448/artifacts
+end_time: 1753729308209
+entry_point_name: ''
+experiment_id: '628719272682563430'
+lifecycle_stage: active
+run_id: 143bf5f65680461e9cde15f01cabc448
+run_name: customer_order_features
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1753729308148
+status: 4
+tags: []
+user_id: jojo1

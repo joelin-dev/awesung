@@ -1,0 +1,14 @@
+artifact_uri: file:///c:/awesung/work/mlruns/259660925350045097/ce801ed1021d4799b1c1624cb48ef50e/artifacts
+end_time: 1753746466304
+entry_point_name: ''
+experiment_id: '259660925350045097'
+lifecycle_stage: active
+run_id: ce801ed1021d4799b1c1624cb48ef50e
+run_name: quantile_070
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1753746459138
+status: 3
+tags: []
+user_id: jojo1

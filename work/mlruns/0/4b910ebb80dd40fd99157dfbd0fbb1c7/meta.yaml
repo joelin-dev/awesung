@@ -1,0 +1,14 @@
+artifact_uri: mlflow-artifacts:/0/4b910ebb80dd40fd99157dfbd0fbb1c7/artifacts
+end_time: 1753830807522
+entry_point_name: ''
+experiment_id: '0'
+lifecycle_stage: active
+run_id: 4b910ebb80dd40fd99157dfbd0fbb1c7
+run_name: HistGradientBoosting_advanced
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1753830800930
+status: 3
+tags: []
+user_id: jojo1

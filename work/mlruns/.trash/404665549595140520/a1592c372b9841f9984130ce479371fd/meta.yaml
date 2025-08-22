@@ -1,0 +1,15 @@
+artifact_uri: file:///C:/awesung/work/mlruns/404665549595140520/a1592c372b9841f9984130ce479371fd/artifacts
+deleted_time: 1753737887120
+end_time: 1753734542019
+entry_point_name: ''
+experiment_id: '404665549595140520'
+lifecycle_stage: deleted
+run_id: a1592c372b9841f9984130ce479371fd
+run_name: customer_order_features
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1753734541186
+status: 3
+tags: []
+user_id: jojo1

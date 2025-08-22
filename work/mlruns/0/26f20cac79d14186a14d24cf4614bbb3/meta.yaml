@@ -1,0 +1,14 @@
+artifact_uri: mlflow-artifacts:/0/26f20cac79d14186a14d24cf4614bbb3/artifacts
+end_time: 1755035376079
+entry_point_name: ''
+experiment_id: '0'
+lifecycle_stage: active
+run_id: 26f20cac79d14186a14d24cf4614bbb3
+run_name: no_weights
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1755035365909
+status: 3
+tags: []
+user_id: jojo1

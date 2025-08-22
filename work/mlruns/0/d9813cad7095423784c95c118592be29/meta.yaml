@@ -1,0 +1,14 @@
+artifact_uri: mlflow-artifacts:/0/d9813cad7095423784c95c118592be29/artifacts
+end_time: 1754085437466
+entry_point_name: ''
+experiment_id: '0'
+lifecycle_stage: active
+run_id: d9813cad7095423784c95c118592be29
+run_name: LogisticRegression_clean
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1754085421405
+status: 3
+tags: []
+user_id: jojo1
